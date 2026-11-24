@@ -23,6 +23,7 @@ export type User = {
 export type Followers = { login: string; id: number };
 
 export type Repo = {
+  size: number;
   id: number;
   name: string;
   full_name: string;

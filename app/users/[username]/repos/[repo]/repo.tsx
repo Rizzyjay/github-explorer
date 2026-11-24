@@ -285,8 +285,6 @@ const Repo = ({ repo, username }: Props) => {
           </DetailRow>
         </dl>
       </section>
-
-      {/* TODO (yours): languages breakdown and README sections would go here */}
     </div>
   );
 };
