@@ -18,8 +18,6 @@ import {
 } from "lucide-react";
 import type { ComponentType, ReactNode } from "react";
 
-/* ------------------------------ UI helpers ------------------------------ */
-
 const fmt = (n: number) => n.toLocaleString("en-US");
 
 const joined = (iso: string) =>

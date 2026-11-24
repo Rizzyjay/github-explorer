@@ -1,65 +1,94 @@
-import { Trophy } from "lucide-react";
+import React from "react";
+import { User } from "@/src/types/types";
+interface TableProps {
+  userA: User | undefined;
+  userB: User | undefined;
+}
 
-export type CompareRow = {
-  label: string;
-  a: string | number;
-  b: string | number;
-  /** "a" or "b" highlights that side; null or omitted highlights neither (ties, join date) */
-  winner?: "a" | "b" | null;
+const CompareTable = ({ userA, userB }: TableProps) => {
+  if (!userA || !userB) {
+    return;
+  }
+  const comaparisonData = [
+    { label: "followers", userA: userA.followers, userB: userB.followers },
+    { label: "following", userA: userA.following, userB: userB.following },
+    { label: "location", userA: userA.location, userB: userB.location },
+    {
+      label: "Public Repositories",
+      userA: userA.public_repos,
+      userB: userB.public_repos,
+    },
+    {
+      label: "Public Gists",
+      userA: userA.public_gists,
+      userB: userB.public_gists,
+    },
+    {
+      label: "Twitter Username",
+      userA: userA.twitter_username,
+      userB: userB.twitter_username,
+    },
+    { label: "Updated at", userA: userA.updated_at, userB: userB.updated_at },
+    { label: "Hireable", userA: userA.hireable, userB: userB.hireable },
+  ];
+
+  return (
+    <div className="animate-fade-up overflow-hidden rounded-2xl border border-border bg-card">
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-120 text-left text-sm">
+          <thead>
+            <tr className="border-b border-border bg-secondary/50">
+              <th className="px-4 py-4 font-medium text-muted-foreground sm:px-6">
+                Field
+              </th>
+              <th className="px-4 py-4 sm:px-6">
+                <div className="flex items-center gap-3">
+                  <img
+                    src={userA.avatar_url}
+                    alt=""
+                    width={32}
+                    height={32}
+                    className="size-8 rounded-full border border-border object-cover"
+                  />
+                  <span className="font-mono font-semibold">
+                    <a href={`/users/${userA.login}`}>@{userA.login}</a>
+                  </span>
+                </div>
+              </th>
+              <th className="px-4 py-4 sm:px-6">
+                <div className="flex items-center gap-3">
+                  <img
+                    src={userB.avatar_url}
+                    alt=""
+                    width={32}
+                    height={32}
+                    className="size-8 rounded-full border border-border object-cover"
+                  />
+                  <span className="font-mono font-semibold">
+                    <a href={`/users/${userB.login}`}>@{userB.login}</a>@
+                  </span>
+                </div>
+              </th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border">
+            {comaparisonData.map((c) => (
+              <tr
+                key={c.label}
+                className="transition-colors hover:bg-accent/40"
+              >
+                <td className="px-4 py-3 capitalize text-muted-foreground sm:px-6">
+                  {c.label}
+                </td>
+                <td className="px-4 py-3 tabular-nums sm:px-6">{c.userA}</td>
+                <td className="px-4 py-3 tabular-nums sm:px-6">{c.userB}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
 };
-
-const show = (v: string | number) =>
-  typeof v === "number" ? v.toLocaleString("en-US") : v;
-
-const Cell = ({
-  value,
-  won,
-  className = "",
-}: {
-  value: string | number;
-  won: boolean;
-  className?: string;
-}) => (
-  <span
-    className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-sm font-semibold sm:text-base ${
-      won ? "bg-success/10 text-success" : ""
-    } ${className}`}
-  >
-    {won && <Trophy className="size-3.5" aria-hidden />}
-    {show(value)}
-    {won && <span className="sr-only">(leads)</span>}
-  </span>
-);
-
-export const CompareTable = ({ rows }: { rows: CompareRow[] }) => (
-  <section
-    aria-label="Comparison"
-    className="mt-6 overflow-hidden rounded-2xl border border-border bg-card"
-  >
-    <ul className="divide-y divide-border">
-      {rows.map((r, i) => (
-        <li
-          key={r.label}
-          className="grid animate-fade-up grid-cols-[1fr_auto_1fr] items-center gap-3 px-4 py-3.5 sm:px-6"
-          style={{ animationDelay: `${i * 50}ms` }}
-        >
-          <Cell
-            value={r.a}
-            won={r.winner === "a"}
-            className="justify-self-start"
-          />
-          <span className="text-center text-xs font-medium uppercase tracking-wide text-muted-foreground">
-            {r.label}
-          </span>
-          <Cell
-            value={r.b}
-            won={r.winner === "b"}
-            className="justify-self-end"
-          />
-        </li>
-      ))}
-    </ul>
-  </section>
-);
 
 export default CompareTable;

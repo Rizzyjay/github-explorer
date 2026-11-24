@@ -1,163 +1,192 @@
 "use client";
-
-import type { ComponentProps } from "react";
-import { ArrowRight, RefreshCw, Search, TriangleAlert } from "lucide-react";
+import {
+  AlertTriangle,
+  GitCompare,
+  Loader2,
+  TriangleAlert,
+} from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 import type { User } from "@/src/types/types";
+import React from "react";
+import Searchuser from "@/components/compare/searchuser";
+import Searchuser2 from "@/components/compare/searchuser2";
+import CompareTable from "./compare-table";
 
-const accents = {
-  a: {
-    text: "text-primary",
-    dot: "bg-primary",
-    ring: "from-primary to-primary/30",
-  },
-  b: {
-    text: "text-violet",
-    dot: "bg-violet",
-    ring: "from-violet to-violet/30",
-  },
-};
-
-type CompareSlotProps = {
-  label: string;
-  accent: "a" | "b";
-  user?: User | null;
-  isLoading?: boolean;
-  /** Message shown under the search box, e.g. "User not found" */
-  error?: string | null;
-  onSubmit?: ComponentProps<"form">["onSubmit"];
-  /** Passed straight to the <input>: value, onChange, name, etc. */
-  inputProps?: ComponentProps<"input">;
-  /** Called by the "Change" button */
-  onClear?: () => void;
-};
-
-const Label = ({
-  accent,
-  children,
-}: {
-  accent: "a" | "b";
-  children: string;
-}) => (
-  <span
-    className={`inline-flex items-center gap-2 text-xs font-medium uppercase tracking-wide ${accents[accent].text}`}
-  >
-    <span className={`size-2 rounded-full ${accents[accent].dot}`} />
-    {children}
-  </span>
+const CompareSkeleton = () => (
+  <div aria-busy="true" aria-label="Loading comparison" className="space-y-4">
+    <div className="grid gap-4 md:grid-cols-2">
+      <div className="skeleton h-36 rounded-2xl!" />
+      <div className="skeleton h-36 rounded-2xl!" />
+    </div>
+    <div className="skeleton h-64 rounded-2xl!" />
+  </div>
 );
 
-export const CompareSlot = ({
-  label,
-  accent,
-  user,
-  isLoading,
-  error,
-  onSubmit,
-  inputProps,
-  onClear,
-}: CompareSlotProps) => {
-  if (isLoading)
-    return (
-      <div
-        className="rounded-2xl border border-border bg-card p-5"
-        aria-busy="true"
-        aria-label={`Loading ${label}`}
-      >
-        <div className="skeleton h-4 w-24" />
-        <div className="mt-5 flex items-center gap-4">
-          <div className="skeleton size-16 rounded-full!" />
-          <div className="flex-1 space-y-2">
-            <div className="skeleton h-5 w-40" />
-            <div className="skeleton h-4 w-28" />
-          </div>
-        </div>
-        <div className="skeleton mt-5 h-4 w-full" />
-      </div>
-    );
+const Compare = () => {
+  const [userA, setUserA] = useState("");
+  const [userB, setUserB] = useState("");
+  const [editingUserA, setEditingUserA] = useState("");
+  const [editingUserB, setEditingUserB] = useState("");
+  const [errorMessage, setErrorMessage] = useState("");
 
-  if (user)
-    return (
-      <div className="animate-fade-up rounded-2xl border border-border bg-card p-5">
-        <div className="flex items-center justify-between">
-          <Label accent={accent}>{label}</Label>
-          {onClear && (
-            <button
-              type="button"
-              onClick={onClear}
-              className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-            >
-              <RefreshCw className="size-3.5" />
-              Change
-            </button>
-          )}
-        </div>
+  const {
+    data: userAData,
+    isPending,
+    isError,
+    error,
+  } = useQuery<User>({
+    queryKey: ["github-user", userA],
+    queryFn: async () => {
+      const res = await fetch(`/api/github/users/${encodeURIComponent(userA)}`);
+      if (!res.ok) throw new Error("Failed to fetch user");
+      return res.json();
+    },
+    enabled: !!userA,
+  });
+  const {
+    data: userBData,
+    isPending: userBPending,
+    isError: userBIsError,
+    error: userBError,
+  } = useQuery<User>({
+    queryKey: ["github-user", userB],
+    queryFn: async () => {
+      const res = await fetch(`/api/github/users/${encodeURIComponent(userB)}`);
+      if (!res.ok) throw new Error("Failed to fetch user");
+      return res.json();
+    },
+    enabled: !!userB,
+  });
+  useEffect(() => {
+    console.log(userAData, userBData);
+  }, [userA, userB]);
 
-        <div className="mt-4 flex items-center gap-4">
-          <span
-            className={`shrink-0 rounded-full bg-linear-to-br p-0.5 ${accents[accent].ring}`}
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={user.avatar_url}
-              alt={`${user.login}'s avatar`}
-              width={64}
-              height={64}
-              className="size-16 rounded-full border-2 border-card bg-card object-cover"
-            />
-          </span>
-          <div className="min-w-0">
-            <p className="truncate text-lg font-semibold">
-              {user.name ?? user.login}
-            </p>
-            <p className="truncate font-mono text-sm text-muted-foreground">
-              @{user.login}
-            </p>
-          </div>
-        </div>
-
-        <p className="mt-4 line-clamp-2 text-sm text-muted-foreground">
-          {user.bio ?? "No bio available."}
-        </p>
-      </div>
-    );
+  const loading = (!!userA && isPending) || (!!userB && userBPending);
+  const hasProblem = !!errorMessage || isError || userBIsError;
 
   return (
-    <div className="rounded-2xl border border-dashed border-border bg-card/50 p-5">
-      <Label accent={accent}>{label}</Label>
+    <div className="mx-auto w-full max-w-5xl space-y-6 px-4 py-8">
+      <header className="animate-fade-up">
+        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
+          Compare <span className="gradient-text">developers</span>
+        </h1>
+        <p className="mt-2 max-w-xl text-muted-foreground">
+          Enter two GitHub usernames to see how they stack up, side by side.
+        </p>
+      </header>
 
-      <form onSubmit={onSubmit} role="search" className="mt-4">
-        <div className="flex items-center gap-2 rounded-xl border border-input bg-background px-3 py-1.5 transition-shadow focus-within:border-primary focus-within:shadow-[0_0_0_3px_color-mix(in_oklab,var(--primary)_20%,transparent)]">
-          <Search className="size-4 shrink-0 text-muted-foreground" />
-          <input
-            type="text"
-            placeholder="GitHub username…"
-            autoComplete="off"
-            spellCheck={false}
-            aria-label={`${label} username`}
-            className="h-9 w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
-            {...inputProps}
-          />
+      <form
+        action=""
+        onSubmit={(e) => {
+          e.preventDefault();
+          setUserA(editingUserA);
+          setUserB(editingUserB);
+          !editingUserA && !editingUserB
+            ? setErrorMessage("please enter both users")
+            : setErrorMessage("");
+        }}
+        className="relative animate-fade-up overflow-hidden rounded-2xl border border-border bg-card p-5 sm:p-6"
+        style={{ animationDelay: "60ms" }}
+      >
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-linear-to-b from-primary/8 to-transparent"
+        />
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-x-0 top-0 h-px bg-linear-to-r from-transparent via-primary to-transparent"
+        />
+
+        <div className="relative grid gap-4 sm:grid-cols-[1fr_auto_1fr] sm:items-center">
+          <Searchuser userA={setEditingUserA} />
+          <span className="gradient-ring inline-flex size-10 shrink-0 justify-self-center rounded-full p-px">
+            <span className="inline-flex size-full items-center justify-center rounded-full bg-card font-mono text-xs font-semibold text-muted-foreground">
+              VS
+            </span>
+          </span>
+          <Searchuser2 userB={setEditingUserB} />
+        </div>
+
+        <div className="relative mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-center text-xs text-muted-foreground sm:text-left">
+            Compares followers, repositories, gists and more.
+          </p>
           <button
             type="submit"
-            aria-label="Add developer"
-            className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground transition hover:brightness-110"
+            disabled={loading}
+            className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary px-6 text-sm font-medium text-primary-foreground shadow-sm transition hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
           >
-            <ArrowRight className="size-4" />
+            {loading ? (
+              <Loader2 className="size-4 animate-spin" />
+            ) : (
+              <GitCompare className="size-4" />
+            )}
+            {loading ? "Comparing…" : "Compare"}
           </button>
         </div>
       </form>
 
-      {error && (
-        <p
+      {hasProblem && (
+        <div
           role="alert"
-          className="mt-3 flex items-center gap-1.5 text-sm text-destructive"
+          className="flex animate-fade-up items-start gap-3 rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-sm"
         >
-          <TriangleAlert className="size-4 shrink-0" />
-          {error}
-        </p>
+          <TriangleAlert className="mt-0.5 size-4 shrink-0 text-destructive" />
+          <ul className="space-y-1 text-foreground/90">
+            {errorMessage && <li>{errorMessage}</li>}
+            {isError && (
+              <li>
+                Couldn&apos;t load <span className="font-mono">@{userA}</span>.
+                Check the spelling and try again.
+              </li>
+            )}
+
+            {userBIsError && (
+              <li>
+                Couldn&apos;t load <span className="font-mono">@{userB}</span>.
+                Check the spelling and try again.
+              </li>
+            )}
+          </ul>
+        </div>
+      )}
+
+      {!userA && !userB ? (
+        <div className="flex animate-fade-up flex-col items-center rounded-2xl border border-dashed border-border bg-card/40 px-6 py-14 text-center">
+          <span className="inline-flex size-14 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+            <GitCompare className="size-7" />
+          </span>
+          <p className="mt-4 font-medium">Nothing to compare yet</p>
+          <p className="mt-1 max-w-sm text-sm text-muted-foreground">
+            Add two usernames above and press Compare to see followers,
+            repositories and more side by side.
+          </p>
+        </div>
+      ) : userA.trim().toLowerCase() === userB.trim().toLowerCase() &&
+        userA.trim().toLowerCase() === userB.trim().toLowerCase() ? (
+        <div className="flex animate-fade-up items-start gap-4 rounded-2xl border border-amber-500/20 bg-amber-500/5 p-5">
+          <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-amber-500/10 text-amber-500">
+            <AlertTriangle className="size-5" />
+          </div>
+
+          <div className="space-y-1">
+            <p className="font-semibold text-foreground">
+              Can't compare the same user
+            </p>
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              You entered the same GitHub username for both developers. Enter
+              two different usernames to compare their profiles.
+            </p>
+          </div>
+        </div>
+      ) : loading ? (
+        <CompareSkeleton />
+      ) : (
+        <CompareTable userA={userAData} userB={userBData} />
       )}
     </div>
   );
 };
 
-export default CompareSlot;
+export default Compare;
