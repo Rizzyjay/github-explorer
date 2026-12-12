@@ -10,7 +10,7 @@ export const Footer = () => {
           <span className="text-foreground">Tailwind</span>.
         </p>
         <a
-          href="#" /* TODO: link to your repo */
+          href="https://github.com/Rizzyjay/github-explorer"
           className="inline-flex items-center gap-2 rounded-md px-2 py-1 transition-colors hover:text-foreground"
         >
           <GithubIcon className="size-4" />

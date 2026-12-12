@@ -2,7 +2,6 @@ import Link from "next/link";
 import { Users, GitFork, BarChart3 } from "lucide-react";
 import SearchForm from "@/components/search-form";
 
-// TODO: pick users you like; hrefs below assume /user/[username], change to your route
 const examples = ["torvalds", "gaearon", "sindresorhus", "tj"];
 
 const features = [
@@ -61,7 +60,6 @@ const Page = async () => {
           className="w-full animate-fade-up"
           style={{ animationDelay: "180ms" }}
         >
-          {/* TODO: pass your onSubmit / inputProps (value, onChange) */}
           <SearchForm />
         </div>
 
