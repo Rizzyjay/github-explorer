@@ -2,6 +2,7 @@
 import { useQuery } from "@tanstack/react-query";
 import type { User } from "@/src/types/types";
 import Link from "next/link";
+import { useOnlineStatus } from "@/src/onlinestatus";
 import {
   ArrowRight,
   AtSign,
@@ -139,7 +140,9 @@ const ProfileError = ({
 /* -------------------------------- Component ------------------------------- */
 
 export default function UserProfile({ username }: { username: string }) {
-  const { data, isPending, isError, error } = useQuery<User>({
+  const isOnline = useOnlineStatus();
+
+  const { data, isPending, error } = useQuery<User>({
     queryKey: ["github-user", username],
     queryFn: async () => {
       const res = await fetch(
@@ -157,10 +160,28 @@ export default function UserProfile({ username }: { username: string }) {
     enabled: Boolean(username),
   });
 
+  if (!isOnline && !data)
+    return (
+      <div className="mx-auto flex w-full max-w-lg animate-fade-up flex-col items-center px-4 py-24 text-center">
+        <span className="inline-flex size-14 items-center justify-center rounded-2xl bg-muted text-muted-foreground">
+          <TriangleAlert className="size-7" />
+        </span>
+        <h1 className="mt-5 text-xl font-semibold">You are offline</h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Please check your internet connection and try again.
+        </p>
+      </div>
+    );
+
   if (isPending) return <ProfileSkeleton />;
 
-  if (isError)
-    return <ProfileError username={username} message={error.message} />;
+  if (!data)
+    return (
+      <ProfileError
+        username={username}
+        message={error?.message ?? "Failed to fetch user"}
+      />
+    );
 
   const blogUrl = data.blog
     ? /^https?:\/\//.test(data.blog)
@@ -170,7 +191,16 @@ export default function UserProfile({ username }: { username: string }) {
 
   return (
     <div className="mx-auto w-full max-w-4xl px-4 py-8">
-      {/* Profile card */}
+      {!isOnline && (
+        <p
+          role="status"
+          className="mb-4 flex items-center gap-2 rounded-lg bg-muted px-4 py-3 text-sm text-muted-foreground"
+        >
+          <TriangleAlert className="size-4 shrink-0" />
+          You are offline. Showing the previously loaded profile.
+        </p>
+      )}
+
       <section className="animate-fade-up overflow-hidden rounded-2xl border border-border bg-card">
         <div className="h-28 bg-linear-to-r from-primary/30 via-violet/20 to-pink/20" />
 

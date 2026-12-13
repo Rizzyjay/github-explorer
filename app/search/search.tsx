@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React from "react";
 import Link from "next/link";
 import {
   ChevronDown,
@@ -10,9 +10,11 @@ import {
   TriangleAlert,
   Loader2,
 } from "lucide-react";
+
 import { useQuer } from "../QueryContext";
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import UserCard from "@/components/user-card";
+import { useOnlineStatus } from "@/src/onlinestatus";
 
 type SearchUser = {
   id: number;
@@ -25,6 +27,9 @@ type SearchResponse = {
   total_count: number;
   items: SearchUser[];
 };
+
+const PER_PAGE = 30;
+const MAX_RESULTS = 1000; // GitHub search only exposes the first 1000
 
 /* ------------------------------ UI states ------------------------------ */
 
@@ -68,54 +73,55 @@ const StateMessage = ({
   </div>
 );
 
-/* -------------------------------- Component ------------------------------- */
-
 const Search = () => {
-  const [res, setRes] = useState();
-  const loadPrev = () => {};
   const { query } = useQuer();
-  const fetchSearch = async (t: number) => {
-    const page = 1;
+  const isOnline = useOnlineStatus();
+  const hasQuery = query.trim().length > 0;
+
+  const fetchSearch = async (page: number): Promise<SearchResponse> => {
     const result = await fetch(
-      `https://api.github.com/search/users?q=${encodeURIComponent(query)}&per_page=30&page=${t}`,
+      `https://api.github.com/search/users?q=${encodeURIComponent(query)}&per_page=${PER_PAGE}&page=${page}`,
     );
-    return result.ok ? result.json() : console.error("error in loading data");
+    if (!result.ok) {
+      throw new Error(`GitHub search failed (${result.status})`);
+    }
+    return result.json();
   };
+
   const {
     data,
-    hasNextPage,
     isLoading,
-    isError,
+    hasNextPage,
     fetchNextPage,
     isFetchingNextPage,
+    isFetchNextPageError,
     hasPreviousPage,
     fetchPreviousPage,
     isFetchingPreviousPage,
+    isFetchPreviousPageError,
   } = useInfiniteQuery({
     queryKey: ["result", query],
-    queryFn: ({ pageParam }) => {
-      return fetchSearch(pageParam);
-    },
-    getNextPageParam: (lastPage, allPages, lastPageParam) => {
-      const loaded = allPages.flatMap((page) => page.items).length;
-      const max = Math.min(lastPage.total_count, 1000);
-      return loaded < max ? allPages.length + 1 : undefined;
-    },
+    queryFn: ({ pageParam }) => fetchSearch(pageParam),
     initialPageParam: 1,
-    enabled: query.trim().length > 0,
+    getNextPageParam: (lastPage, _allPages, lastPageParam) => {
+      const max = Math.min(lastPage.total_count, MAX_RESULTS);
+      return lastPageParam * PER_PAGE < max ? lastPageParam + 1 : undefined;
+    },
+    getPreviousPageParam: (_firstPage, _allPages, firstPageParam) =>
+      firstPageParam > 1 ? firstPageParam - 1 : undefined,
+    enabled: hasQuery,
     maxPages: 10,
+    retry: false, // retries would burn through the rate limit
   });
-  const users: SearchUser[] =
-    data?.pages.flatMap((page: SearchResponse) => page.items) ?? [];
-  const total: number = data?.pages[0]?.total_count ?? 0;
-  const hasQuery = query.trim().length > 0;
+
+  const users = data?.pages.flatMap((page) => page.items) ?? [];
+  const total = data?.pages[0]?.total_count ?? 0;
 
   const pagerButton =
     "inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-secondary px-4 text-sm font-medium transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-60";
 
   return (
     <div className="mx-auto w-full max-w-5xl px-4 py-8">
-      {/* Header */}
       <header className="animate-fade-up">
         <p className="inline-flex items-center gap-2 text-sm text-muted-foreground">
           <SearchIcon className="size-4" />
@@ -138,14 +144,27 @@ const Search = () => {
         )}
       </header>
 
-      {/* Body */}
+      {!isOnline && data && (
+        <p
+          role="status"
+          className="mt-6 flex items-center gap-2 rounded-lg bg-muted px-4 py-3 text-sm text-muted-foreground"
+        >
+          <TriangleAlert className="size-4 shrink-0" />
+          You are offline. Showing previously loaded results.
+        </p>
+      )}
+
       {!hasQuery ? (
         <StateMessage icon={SearchIcon} title="Start with a name">
           Type a username or keyword on the home page to find developers.
         </StateMessage>
+      ) : !isOnline && !data ? (
+        <StateMessage icon={TriangleAlert} title="You are offline">
+          Please check your internet connection and try again.
+        </StateMessage>
       ) : isLoading ? (
         <SearchSkeleton />
-      ) : isError || !data ? (
+      ) : !data ? (
         <StateMessage
           icon={TriangleAlert}
           tone="destructive"
@@ -166,7 +185,7 @@ const Search = () => {
               <button
                 type="button"
                 onClick={() => fetchPreviousPage()}
-                disabled={isFetchingPreviousPage}
+                disabled={isFetchingPreviousPage || !isOnline}
                 className={pagerButton}
               >
                 {isFetchingPreviousPage ? (
@@ -193,12 +212,21 @@ const Search = () => {
             ))}
           </ul>
 
+          {(isFetchNextPageError || isFetchPreviousPageError) && (
+            <p
+              role="alert"
+              className="mt-6 text-center text-sm text-destructive"
+            >
+              Couldn&apos;t load that page. Wait a moment and try again.
+            </p>
+          )}
+
           <div className="mt-8 flex justify-center">
             {hasNextPage ? (
               <button
                 type="button"
                 onClick={() => fetchNextPage()}
-                disabled={isFetchingNextPage}
+                disabled={isFetchingNextPage || !isOnline}
                 className={pagerButton}
               >
                 {isFetchingNextPage ? (

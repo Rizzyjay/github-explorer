@@ -1,13 +1,13 @@
 "use client";
 import Link from "next/link";
 import type { User } from "@/src/types/types";
-
-import React from "react";
+import React, { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { Followers as FollowerType } from "@/src/types/types";
 import { ArrowLeft, TriangleAlert, UsersRound } from "lucide-react";
 import UserCard from "@/components/user-card";
 import FollowersSkeleton from "@/components/followers-skeleton";
+import { useOnlineStatus } from "@/src/onlinestatus";
 
 type Props = {
   username: string;
@@ -29,6 +29,20 @@ const Followers = ({ username }: Props) => {
     queryFn: fetchFollowers,
   });
   console.log(data);
+
+  if (!useOnlineStatus()) {
+    return (
+      <div className="mx-auto flex w-full max-w-lg animate-fade-up flex-col items-center px-4 py-24 text-center">
+        <span className="inline-flex size-14 items-center justify-center rounded-2xl bg-muted text-muted-foreground">
+          <TriangleAlert className="size-7" />
+        </span>
+        <h1 className="mt-5 text-xl font-semibold">You are offline</h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Please check your internet connection and try again.
+        </p>
+      </div>
+    );
+  }
 
   if (isLoading) return <FollowersSkeleton />;
   if (isLoadingError) return <FollowersSkeleton />;
@@ -68,9 +82,7 @@ const Followers = ({ username }: Props) => {
         <h1 className="text-3xl font-semibold tracking-tight">
           <span className="gradient-text">{username}</span>&apos;s Followers
         </h1>
-        <span className="rounded-full border border-border bg-card px-2.5 py-0.5 text-xs text-muted-foreground">
-          Showing {data.length}
-        </span>
+        <span className="rounded-full border border-border bg-card px-2.5 py-0.5 text-xs text-muted-foreground"></span>
       </div>
 
       {data.length === 0 ? (

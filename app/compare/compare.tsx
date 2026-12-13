@@ -6,12 +6,12 @@ import {
   TriangleAlert,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import type { User } from "@/src/types/types";
-import React from "react";
 import Searchuser from "@/components/compare/searchuser";
 import Searchuser2 from "@/components/compare/searchuser2";
 import CompareTable from "./compare-table";
+import { useOnlineStatus } from "@/src/onlinestatus";
 
 const CompareSkeleton = () => (
   <div aria-busy="true" aria-label="Loading comparison" className="space-y-4">
@@ -24,6 +24,7 @@ const CompareSkeleton = () => (
 );
 
 const Compare = () => {
+  const isOnline = useOnlineStatus();
   const [userA, setUserA] = useState("");
   const [userB, setUserB] = useState("");
   const [editingUserA, setEditingUserA] = useState("");
@@ -34,7 +35,6 @@ const Compare = () => {
     data: userAData,
     isPending,
     isError,
-    error,
   } = useQuery<User>({
     queryKey: ["github-user", userA],
     queryFn: async () => {
@@ -48,7 +48,6 @@ const Compare = () => {
     data: userBData,
     isPending: userBPending,
     isError: userBIsError,
-    error: userBError,
   } = useQuery<User>({
     queryKey: ["github-user", userB],
     queryFn: async () => {
@@ -62,8 +61,10 @@ const Compare = () => {
     console.log(userAData, userBData);
   }, [userA, userB]);
 
-  const loading = (!!userA && isPending) || (!!userB && userBPending);
-  const hasProblem = !!errorMessage || isError || userBIsError;
+  const loading =
+    isOnline && ((!!userA && isPending) || (!!userB && userBPending));
+  const hasProblem = !!errorMessage || (isOnline && (isError || userBIsError));
+  const showOffline = !isOnline && !(userAData && userBData);
 
   return (
     <div className="mx-auto w-full max-w-5xl space-y-6 px-4 py-8">
@@ -80,11 +81,13 @@ const Compare = () => {
         action=""
         onSubmit={(e) => {
           e.preventDefault();
+          if (!editingUserA || !editingUserB) {
+            setErrorMessage("please enter both users");
+            return;
+          }
+          setErrorMessage("");
           setUserA(editingUserA);
           setUserB(editingUserB);
-          !editingUserA && !editingUserB
-            ? setErrorMessage("please enter both users")
-            : setErrorMessage("");
         }}
         className="relative animate-fade-up overflow-hidden rounded-2xl border border-border bg-card p-5 sm:p-6"
         style={{ animationDelay: "60ms" }}
@@ -114,7 +117,7 @@ const Compare = () => {
           </p>
           <button
             type="submit"
-            disabled={loading}
+            disabled={loading || !isOnline}
             className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary px-6 text-sm font-medium text-primary-foreground shadow-sm transition hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
           >
             {loading ? (
@@ -135,14 +138,13 @@ const Compare = () => {
           <TriangleAlert className="mt-0.5 size-4 shrink-0 text-destructive" />
           <ul className="space-y-1 text-foreground/90">
             {errorMessage && <li>{errorMessage}</li>}
-            {isError && (
+            {isOnline && isError && (
               <li>
                 Couldn&apos;t load <span className="font-mono">@{userA}</span>.
                 Check the spelling and try again.
               </li>
             )}
-
-            {userBIsError && (
+            {isOnline && userBIsError && (
               <li>
                 Couldn&apos;t load <span className="font-mono">@{userB}</span>.
                 Check the spelling and try again.
@@ -152,7 +154,27 @@ const Compare = () => {
         </div>
       )}
 
-      {!userA && !userB ? (
+      {!isOnline && !showOffline && (
+        <p
+          role="status"
+          className="flex items-center gap-2 rounded-lg bg-muted px-4 py-3 text-sm text-muted-foreground"
+        >
+          <TriangleAlert className="size-4 shrink-0" />
+          You are offline. Showing previously loaded results.
+        </p>
+      )}
+
+      {showOffline ? (
+        <div className="mx-auto flex w-full max-w-lg animate-fade-up flex-col items-center px-4 py-24 text-center">
+          <span className="inline-flex size-14 items-center justify-center rounded-2xl bg-muted text-muted-foreground">
+            <TriangleAlert className="size-7" />
+          </span>
+          <h2 className="mt-5 text-xl font-semibold">You are offline</h2>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Please check your internet connection and try again.
+          </p>
+        </div>
+      ) : !userA && !userB ? (
         <div className="flex animate-fade-up flex-col items-center rounded-2xl border border-dashed border-border bg-card/40 px-6 py-14 text-center">
           <span className="inline-flex size-14 items-center justify-center rounded-2xl bg-primary/10 text-primary">
             <GitCompare className="size-7" />
@@ -163,16 +185,14 @@ const Compare = () => {
             repositories and more side by side.
           </p>
         </div>
-      ) : userA.trim().toLowerCase() === userB.trim().toLowerCase() &&
-        userA.trim().toLowerCase() === userB.trim().toLowerCase() ? (
+      ) : userA.trim().toLowerCase() === userB.trim().toLowerCase() ? (
         <div className="flex animate-fade-up items-start gap-4 rounded-2xl border border-amber-500/20 bg-amber-500/5 p-5">
           <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-amber-500/10 text-amber-500">
             <AlertTriangle className="size-5" />
           </div>
-
           <div className="space-y-1">
             <p className="font-semibold text-foreground">
-              Can't compare the same user
+              Can&apos;t compare the same user
             </p>
             <p className="text-sm leading-relaxed text-muted-foreground">
               You entered the same GitHub username for both developers. Enter

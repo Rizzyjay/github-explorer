@@ -25,6 +25,7 @@ import {
   timeAgo,
 } from "@/components/repos/language-colors";
 import { GithubIcon } from "@/components/github-icon";
+import { useOnlineStatus } from "@/src/onlinestatus";
 
 type Props = {
   username: string;
@@ -94,22 +95,39 @@ const DetailRow = ({
 /* -------------------------------- Component ------------------------------- */
 
 const Repo = ({ repo, username }: Props) => {
+  const isOnline = useOnlineStatus();
+
   const fetchRepo = async () => {
     const response = await fetch(
       `https://api.github.com/repos/${username}/${repo}`,
     );
 
+    if (!response.ok) throw new Error(`GitHub API error: ${response.status}`);
+
     return response.json();
   };
 
-  const { data, isLoading, isError } = useQuery<RepoType>({
-    queryKey: ["repo", repo],
+  const { data, isLoading } = useQuery<RepoType>({
+    queryKey: ["repo", username, repo],
     queryFn: fetchRepo,
   });
 
+  if (!isOnline && !data)
+    return (
+      <div className="mx-auto flex w-full max-w-lg animate-fade-up flex-col items-center px-4 py-24 text-center">
+        <span className="inline-flex size-14 items-center justify-center rounded-2xl bg-muted text-muted-foreground">
+          <TriangleAlert className="size-7" />
+        </span>
+        <h1 className="mt-5 text-xl font-semibold">You are offline</h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Please check your internet connection and try again.
+        </p>
+      </div>
+    );
+
   if (isLoading) return <RepoDetailSkeleton />;
 
-  if (isError || !data?.full_name)
+  if (!data?.full_name)
     return (
       <div className="mx-auto flex w-full max-w-lg animate-fade-up flex-col items-center px-4 py-24 text-center">
         <span className="inline-flex size-14 items-center justify-center rounded-2xl bg-destructive/10 text-destructive">
@@ -141,6 +159,16 @@ const Repo = ({ repo, username }: Props) => {
 
   return (
     <div className="mx-auto w-full max-w-5xl px-4 py-8">
+      {!isOnline && (
+        <p
+          role="status"
+          className="mb-6 flex items-center gap-2 rounded-lg bg-muted px-4 py-3 text-sm text-muted-foreground"
+        >
+          <TriangleAlert className="size-4 shrink-0" />
+          You are offline. Showing previously loaded details.
+        </p>
+      )}
+
       {/* Breadcrumb */}
       <nav className="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
         <Link
